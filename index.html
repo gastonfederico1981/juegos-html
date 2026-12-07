@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mis juegos</title>
+<style>
+:root{--bg:#0B1020;--panel:#161C3A;--line:#2C3770;--ink:#EAF0FF;--muted:#9FAAD6;--gold:#FFB347;color-scheme:dark}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-family:"Bahnschrift","Segoe UI",Arial,sans-serif}
+main{max-width:960px;margin:0 auto;padding:36px 18px}
+h1{font-size:clamp(2rem,6vw,3.2rem);margin:0 0 6px}p.l{color:var(--muted);margin:0 0 26px}
+.g{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:16px}
+a{display:block;background:var(--panel);border:2px solid var(--line);border-radius:14px;padding:18px;color:inherit;text-decoration:none}
+a:hover,a:focus-visible{border-color:var(--gold);outline:none}
+a b{display:block;font-size:1.25rem;color:var(--gold);margin-bottom:4px}a span{color:var(--muted);font-size:.95rem}
+</style>
+</head>
+<body>
+<main>
+<h1>Mis juegos</h1>
+<p class="l">Elegí un juego. Todos funcionan en el navegador, sin instalar nada.</p>
+<div class="g">
+<a href="games/futbol.html"><b>Fútbol 2026</b><span>2 jugadores o contra la CPU, dron, hinchada y árbitro.</span></a>
+<a href="games/tejedor-urbano.html"><b>Tejedor Urbano</b><span>Balanceate entre rascacielos, salvá ciudadanos y enfrentá al Duende Tóxico.</span></a>
+<a href="games/turbo-ruta.html"><b>Turbo Ruta</b><span>Carrera contra el reloj con 4 autos y turbo.</span></a>
+<a href="games/francotirador.html"><b>Francotirador</b><span>Campo de tiro y duelo de pintura con viento.</span></a>
+<a href="games/nave-asteroides.html"><b>Nave y Asteroides</b><span>Arcade retro: esquivá rocas y juntá núcleos.</span></a>
+</div>
+</main>
+</body>
+</html>

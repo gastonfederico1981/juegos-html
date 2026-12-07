@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nave y Asteroides - Juega gratis</title>
+<style>
+  :root{
+    --bg:#12163A; --panel:#1B2150; --ink:#E8EEFF; --muted:#9AA6D6;
+    --core:#4FE3D4; --rock:#FF6B57; --line:#2E3677;
+    color-scheme: dark;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0}
+  body{background:var(--bg);color:var(--ink);font-family:"Trebuchet MS","Segoe UI",Verdana,sans-serif;line-height:1.55}
+  main{max-width:980px;margin:0 auto;padding:32px 20px 48px;display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:40px;align-items:start}
+  h1{font-size:clamp(2.2rem,5vw,3.4rem);line-height:1.05;margin:0 0 12px;letter-spacing:-.02em}
+  p{margin:0 0 14px;color:var(--muted);max-width:46ch}
+  .game{position:relative;background:var(--panel);border:2px solid var(--line);border-radius:14px;padding:10px}
+  canvas{display:block;width:100%;height:auto;border-radius:8px;background:#0B0E28;touch-action:none}
+  .hud{display:flex;justify-content:space-between;padding:4px 6px 10px;font-weight:bold}
+  .hud span b{color:var(--core)}
+  button{font:inherit;font-weight:bold;background:var(--core);color:#06231F;border:0;border-radius:8px;padding:12px 22px;cursor:pointer}
+  button:hover{filter:brightness(1.08)}
+  :focus-visible{outline:3px solid #fff;outline-offset:3px}
+  .info h2{font-size:1.05rem;margin:26px 0 8px}
+  dl{margin:0;display:grid;grid-template-columns:auto 1fr;gap:6px 14px;color:var(--muted)}
+  dt{color:var(--ink);font-weight:bold}
+  dd{margin:0}
+  .dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:8px}
+  footer{grid-column:1/-1;border-top:1px solid var(--line);padding-top:16px;color:var(--muted);font-size:.9rem}
+  @media (max-width:820px){main{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<main>
+  <section class="game" aria-label="Juego">
+    <div class="hud"><span>Puntos: <b id="score">0</b></span><span>Récord: <b id="best">0</b></span></div>
+    <canvas id="c" width="480" height="640" aria-label="Área de juego"></canvas>
+  </section>
+
+  <section class="info">
+    <h1>Nave y Asteroides</h1>
+    <p>Esquiva las rocas que caen y recoge núcleos de energía. Cada núcleo suma puntos y el juego se acelera.</p>
+    <button id="play">Jugar ahora</button>
+
+    <h2>Controles</h2>
+    <dl>
+      <dt>PC</dt><dd>Flechas o A / D para moverte. Espacio para empezar.</dd>
+      <dt>Celular</dt><dd>Arrastra el dedo sobre el juego.</dd>
+    </dl>
+
+    <h2>Cómo se puntúa</h2>
+    <dl>
+      <dt><span class="dot" style="background:var(--core)"></span>Núcleo</dt><dd>+10 puntos</dd>
+      <dt><span class="dot" style="background:var(--rock)"></span>Asteroide</dt><dd>Fin del juego</dd>
+    </dl>
+  </section>
+
+  <footer>Abre este archivo con doble clic en tu PC. No necesita internet ni instalación.</footer>
+</main>
+
+<script>
+(function(){
+  var cv=document.getElementById('c'), ctx=cv.getContext('2d');
+  var W=cv.width, H=cv.height;
+  var scoreEl=document.getElementById('score'), bestEl=document.getElementById('best');
+  var best=0;
+  try{ best=+localStorage.getItem('nave_best')||0; }catch(e){}
+  bestEl.textContent=best;
+
+  var state='menu', score, ship, rocks, cores, t, keys={}, stars=[];
+  for(var i=0;i<60;i++) stars.push({x:Math.random()*W,y:Math.random()*H,s:Math.random()*1.5+.5});
+
+  function reset(){
+    score=0; t=0; rocks=[]; cores=[];
+    ship={x:W/2,y:H-70,w:34,h:40,v:0};
+    scoreEl.textContent=0;
+  }
+  function start(){ reset(); state='play'; }
+
+  addEventListener('keydown',function(e){
+    keys[e.key.toLowerCase()]=true;
+    if(e.key===' '||e.key==='Enter'){ if(state!=='play') start(); e.preventDefault(); }
+    if(e.key.indexOf('Arrow')===0) e.preventDefault();
+  });
+  addEventListener('keyup',function(e){ keys[e.key.toLowerCase()]=false; });
+  document.getElementById('play').onclick=function(){ start(); cv.scrollIntoView({behavior:'smooth',block:'center'}); };
+
+  function pointerX(e){
+    var r=cv.getBoundingClientRect();
+    return (e.clientX-r.left)*W/r.width;
+  }
+  cv.addEventListener('pointerdown',function(e){ if(state!=='play') start(); else ship.x=pointerX(e); });
+  cv.addEventListener('pointermove',function(e){ if(state==='play'&&e.buttons) ship.x=pointerX(e); });
+
+  function hit(a,b){ // colisión entre dos cajas centradas
+    return Math.abs(a.x-b.x)<(a.w+b.w)/2 && Math.abs(a.y-b.y)<(a.h+b.h)/2;
+  }
+
+  function update(){
+    t++;
+    var speed=3+Math.min(t/900,5);
+    var left=keys['arrowleft']||keys['a'], right=keys['arrowright']||keys['d'];
+    if(left) ship.x-=6; if(right) ship.x+=6;
+    ship.x=Math.max(ship.w/2,Math.min(W-ship.w/2,ship.x));
+
+    if(t%Math.max(18,50-Math.floor(t/120))===0){
+      var r=14+Math.random()*18;
+      rocks.push({x:r+Math.random()*(W-2*r),y:-r,w:r*1.7,h:r*1.7,r:r,vy:speed+Math.random()*2,rot:Math.random()*6});
+    }
+    if(t%110===0) cores.push({x:20+Math.random()*(W-40),y:-12,w:20,h:20,vy:speed});
+
+    rocks.forEach(function(k){ k.y+=k.vy; k.rot+=.03; if(hit(ship,k)) gameOver(); });
+    cores.forEach(function(c,i){
+      c.y+=c.vy;
+      if(hit(ship,c)){ c.dead=true; score+=10; scoreEl.textContent=score; }
+    });
+    rocks=rocks.filter(function(k){return k.y<H+40;});
+    cores=cores.filter(function(c){return !c.dead&&c.y<H+20;});
+    if(t%30===0){ score+=1; scoreEl.textContent=score; }
+  }
+
+  function gameOver(){
+    state='over';
+    if(score>best){ best=score; bestEl.textContent=best; try{localStorage.setItem('nave_best',best);}catch(e){} }
+  }
+
+  function drawShip(){
+    ctx.save(); ctx.translate(ship.x,ship.y);
+    ctx.fillStyle='#E8EEFF';
+    ctx.beginPath(); ctx.moveTo(0,-22); ctx.lineTo(17,18); ctx.lineTo(0,10); ctx.lineTo(-17,18); ctx.closePath(); ctx.fill();
+    ctx.fillStyle='#4FE3D4'; ctx.fillRect(-3,-4,6,10);
+    if(state==='play'){ ctx.fillStyle='#FFB347'; ctx.beginPath(); ctx.moveTo(-5,13); ctx.lineTo(0,24+Math.random()*8); ctx.lineTo(5,13); ctx.fill(); }
+    ctx.restore();
+  }
+  function drawRock(k){
+    ctx.save(); ctx.translate(k.x,k.y); ctx.rotate(k.rot);
+    ctx.fillStyle='#FF6B57'; ctx.beginPath();
+    for(var i=0;i<8;i++){ var a=i/8*Math.PI*2, d=k.r*(i%2?.8:1); ctx.lineTo(Math.cos(a)*d,Math.sin(a)*d); }
+    ctx.closePath(); ctx.fill();
+    ctx.fillStyle='rgba(0,0,0,.2)'; ctx.beginPath(); ctx.arc(k.r*.2,-k.r*.2,k.r*.25,0,7); ctx.fill();
+    ctx.restore();
+  }
+  function drawCore(c){
+    ctx.fillStyle='#4FE3D4'; ctx.beginPath();
+    ctx.moveTo(c.x,c.y-12); ctx.lineTo(c.x+9,c.y); ctx.lineTo(c.x,c.y+12); ctx.lineTo(c.x-9,c.y); ctx.closePath(); ctx.fill();
+  }
+  function text(s,y,size,color){
+    ctx.fillStyle=color||'#E8EEFF'; ctx.font='bold '+size+'px "Trebuchet MS",sans-serif'; ctx.textAlign='center';
+    ctx.fillText(s,W/2,y);
+  }
+
+  function draw(){
+    ctx.fillStyle='#0B0E28'; ctx.fillRect(0,0,W,H);
+    ctx.fillStyle='#9AA6D6';
+    stars.forEach(function(s){ s.y+=s.s*(state==='play'?1:.3); if(s.y>H){s.y=0;s.x=Math.random()*W;} ctx.fillRect(s.x,s.y,s.s,s.s); });
+    if(ship){ rocks.forEach(drawRock); cores.forEach(drawCore); drawShip(); }
+    if(state==='menu'){
+      text('Nave y Asteroides',250,34);
+      text('Toca aquí o pulsa Espacio para empezar',290,16,'#9AA6D6');
+    }
+    if(state==='over'){
+      ctx.fillStyle='rgba(11,14,40,.75)'; ctx.fillRect(0,0,W,H);
+      text('Chocaste',260,36,'#FF6B57');
+      text('Puntos: '+score,300,20);
+      text('Pulsa Espacio o toca para reintentar',340,16,'#9AA6D6');
+    }
+  }
+
+  function loop(){ if(state==='play') update(); draw(); requestAnimationFrame(loop); }
+  reset(); loop();
+})();
+</script>
+</body>
+</html>
